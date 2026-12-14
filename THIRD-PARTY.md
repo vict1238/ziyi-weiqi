@@ -1,5 +1,7 @@
 # 梓懿围棋 — bundled third-party software
 
+The [MIT license](LICENSE.txt) applies to the GoDesk application source. The bundled engines, models, and libraries retain their own licenses. Their notices are collected here and in [engine-assets/licenses](engine-assets/licenses).
+
 The standalone EXE embeds KataGo's CPU runtime. The GPU base package includes the original CUDA and OpenCL engines and two kata1 models. CUDA uses the bundled runtime and a compatible NVIDIA driver. OpenCL uses the graphics vendor's driver.
 
 ## CUDA package: KataGo 1.18.1 and NVIDIA runtimes

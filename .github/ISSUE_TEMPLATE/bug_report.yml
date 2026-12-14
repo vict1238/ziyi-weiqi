@@ -1,0 +1,27 @@
+name: 报告问题
+description: 棋谱、引擎、联机或界面出了问题
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: 使用的版本和环境
+      description: 版本号在主窗口左下角。涉及显卡时请写上显卡型号和引擎。
+      placeholder: v2.0.0，Windows 11，内置 CPU
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 做了哪些操作，在哪一步出了问题？
+      description: 请写下原本预期的结果和实际看到的情况。涉及棋谱时，写上路数、规则和手数会很有帮助。
+      placeholder: 打开一份 19 路棋谱，回到第 19 手后……
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: 棋谱片段、截图或报错
+      description: |
+        可以直接粘贴能重现问题的几手 SGF。联机问题请说明局域网或 Tailscale，以及出错的是房主还是加入者。
+        这里的内容公开可见，请去掉房间邀请、IP 地址、私人评注和本机用户名。
+        如果程序异常退出，可查看 `%LOCALAPPDATA%\GoDesk\logs\app.log` 里对应时间的几行。
