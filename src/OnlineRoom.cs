@@ -356,7 +356,9 @@ namespace GoDesk
                 switch (proposal.Kind)
                 {
                     case "undo":
-                        ReplaceGame(GoGame.FromSgf(TruncateLastMove(game)));
+                        game.Undo();
+                        game.DiscardContinuation();
+                        BoardChanged();
                         break;
                     case "result":
                         state.Result = proposal.Text;
@@ -382,13 +384,6 @@ namespace GoDesk
             }
             state.Proposal = null;
             pendingImport = null;
-        }
-
-        private static string TruncateLastMove(GoGame game)
-        {
-            string sgf = game.ToSgf();
-            int length = game.Moves[game.Moves.Count - 1].IsPass ? 4 : 6;
-            return sgf.Remove(sgf.Length - 1 - length, length);
         }
 
         private static string CheckResult(string text)

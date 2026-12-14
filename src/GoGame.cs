@@ -42,6 +42,10 @@ namespace GoDesk
             public int WhiteCaptures;
             public int Passes;
             public string Key;
+            // A comment can sit on the root/move itself or on separate SGF
+            // nodes before the next move. Neither kind advances the turn.
+            public string Comment;
+            public List<string> FollowingComments;
         }
 
         private readonly List<State> states = new List<State>();
@@ -225,13 +229,22 @@ namespace GoDesk
             }
             else next.Key = old.Key;
 
-            if (position < moves.Count) moves.RemoveRange(position, moves.Count - position);
-            if (states.Count > position + 1) states.RemoveRange(position + 1, states.Count - position - 1);
+            DiscardContinuation();
             moves.Add(new Move(move.X, move.Y, move.Color));
             states.Add(next);
             position++;
-            metadata.Remove("RE");
             return true;
+        }
+
+        // Only a committed edit changes the retained line. Undo alone is navigation.
+        internal void DiscardContinuation()
+        {
+            if (position < moves.Count)
+            {
+                moves.RemoveRange(position, moves.Count - position);
+                states.RemoveRange(position + 1, states.Count - position - 1);
+            }
+            metadata.Remove("RE");
         }
 
         private IEnumerable<int> Neighbours(int x, int y)
@@ -332,14 +345,25 @@ namespace GoDesk
                 foreach (string value in property.Value) b.Append('[').Append(EscapeSgf(value)).Append(']');
             }
             // Export the retained game, including later moves during history review.
-            foreach (Move move in moves)
+            AppendComments(b, states[0]);
+            for (int i = 0; i < moves.Count; i++)
             {
+                Move move = moves[i];
                 b.Append(';').Append(move.Color == Stone.Black ? 'B' : 'W').Append('[');
                 if (!move.IsPass) b.Append(SgfPoint(move.X, move.Y));
                 b.Append(']');
+                AppendComments(b, states[i + 1]);
             }
             b.Append(')');
             return b.ToString();
+        }
+
+        private static void AppendComments(StringBuilder b, State state)
+        {
+            if (state.Comment != null) b.Append("C[").Append(EscapeSgf(state.Comment)).Append(']');
+            if (state.FollowingComments == null) return;
+            foreach (string text in state.FollowingComments)
+                b.Append(";C[").Append(EscapeSgf(text)).Append(']');
         }
 
         private void AppendSetup(StringBuilder b, string property, Stone color)
@@ -431,23 +455,41 @@ namespace GoDesk
                 if (i > 0 && (node.Properties.ContainsKey("SZ") || node.Properties.ContainsKey("KM") || node.Properties.ContainsKey("RU")))
                     throw new FormatException("暂不支持棋谱中途改变棋盘大小、贴目或规则。");
                 bool hasBlack = node.Properties.ContainsKey("B"), hasWhite = node.Properties.ContainsKey("W");
-                if (!hasBlack && !hasWhite) continue;
-                if (hasBlack && hasWhite) throw new FormatException("SGF 的同一节点不能同时包含黑棋和白棋落子。");
-                List<string> values = node.Properties[hasBlack ? "B" : "W"];
-                if (values.Count != 1) throw new FormatException("SGF 的一个落子节点只能有一个坐标。");
-                Stone color = hasBlack ? Stone.Black : Stone.White;
-                Move move = SgfMove(values[0], color, size);
-                string error;
-                if (!game.TryPlayMove(move, out error))
-                    throw new FormatException("SGF 第 " + (game.Moves.Count + 1) + " 手无效：" + error);
+                if (hasBlack || hasWhite)
+                {
+                    if (hasBlack && hasWhite) throw new FormatException("SGF 的同一节点不能同时包含黑棋和白棋落子。");
+                    List<string> values = node.Properties[hasBlack ? "B" : "W"];
+                    if (values.Count != 1) throw new FormatException("SGF 的一个落子节点只能有一个坐标。");
+                    Stone color = hasBlack ? Stone.Black : Stone.White;
+                    Move move = SgfMove(values[0], color, size);
+                    string error;
+                    if (!game.TryPlayMove(move, out error))
+                        throw new FormatException("SGF 第 " + (game.Moves.Count + 1) + " 手无效：" + error);
+                }
+                ReadComments(node, game.Current, i == 0 || hasBlack || hasWhite);
             }
-            string[] preserve = new string[] { "PB", "PW", "BR", "WR", "BT", "WT", "DT", "EV", "RO", "PC", "GN", "GC", "SO", "US", "AN", "CP", "RE", "C" };
+            string[] preserve = new string[] { "PB", "PW", "BR", "WR", "BT", "WT", "DT", "EV", "RO", "PC", "GN", "GC", "SO", "US", "AN", "CP", "RE" };
             foreach (string property in preserve)
             {
                 List<string> values;
                 if (root.Properties.TryGetValue(property, out values)) game.metadata[property] = new List<string>(values);
             }
             return game;
+        }
+
+        private static void ReadComments(SgfNode node, State state, bool rootOrMove)
+        {
+            List<string> comments;
+            if (!node.Properties.TryGetValue("C", out comments)) return;
+            foreach (string text in comments)
+            {
+                if (rootOrMove && state.Comment == null) state.Comment = text;
+                else
+                {
+                    if (state.FollowingComments == null) state.FollowingComments = new List<string>();
+                    state.FollowingComments.Add(text);
+                }
+            }
         }
 
         private static string First(SgfNode node, string property)

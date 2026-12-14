@@ -19,6 +19,7 @@ namespace GoDesk
             TestBidirectionalHandicap();
             TestHandicapResetAtomicity();
             TestSgf();
+            TestSgfComments();
             TestFoxSgfKomi();
             return "围棋规则与 SGF 测试通过：" + checks + " 项断言。";
         }
@@ -393,6 +394,27 @@ namespace GoDesk
                 "有效白方受让新局重置旧历史、规则与导入提示");
             Check(!game.ToSgf().Contains("PB[") && !game.ToSgf().Contains("PW[") && !game.ToSgf().Contains("保留元数据"),
                 "新对局清除旧棋谱人物与评论元数据");
+        }
+
+        private static void TestSgfComments()
+        {
+            const string prefix = @"C[总评];C[开局前];B[cc]C[角上 \] 与 \\];C[补充];C[再补充]";
+            const string main = ";W[]C[停一手];B[dd]C[收官]";
+            GoGame game = GoGame.FromSgf("(;SZ[9]RE[B+R]" + prefix + "(" + main + ")(;W[gg]C[支线]))");
+            string saved = game.ToSgf();
+            Check(saved.EndsWith(prefix + main + ")") && !saved.Contains("支线"), "主线评注、转义、独立节点和停着评注");
+            GoGame copy = GoGame.FromSgf(saved);
+            Check(copy.Moves.Count == 3 && copy.Moves[1].IsPass && copy.ToSgf() == saved, "反复保存不增加手数或重复评注");
+            copy.Goto(1);
+            string error;
+            Check(!copy.TryPlay(2, 2, out error) && copy.ToSgf() == saved, "回看和非法试下保留后续评注");
+            Play(copy, 4, 4);
+            Check(copy.ToSgf().EndsWith(prefix + ";W[ee])") && !copy.ToSgf().Contains("RE["), "改走只保留分支点及之前的评注");
+            copy.NewGame(9, 7.5, 0);
+            Check(!copy.ToSgf().Contains("C["), "新局清除旧评注");
+
+            GoGame first = GoGame.FromSgf("(;SZ[9]B[aa]C[第一手];W[bb];C[另起一段])");
+            Check(first.ToSgf().EndsWith(";B[aa]C[第一手];W[bb];C[另起一段])"), "根节点有落子时评注跟随该手");
         }
 
         private static void TestSgf()

@@ -95,6 +95,10 @@ namespace GoDesk
                     await Command(guest, host, new OnlineCommand { Kind = "respond", Accept = true }).ConfigureAwait(false);
                     Check(guest.State.GetGame().Moves.Count == 1 && guest.State.GetGame().Board[3, 3] == Stone.Empty, "双方同意后的撤销截断棋谱");
                     await Command(guest, host, Action("pass")).ConfigureAwait(false);
+                    await Command(guest, host, Action("undo")).ConfigureAwait(false);
+                    await Command(host, guest, new OnlineCommand { Kind = "respond", Accept = true }).ConfigureAwait(false);
+                    Check(host.State.GetGame().Moves.Count == 1 && guest.State.GetGame().ToPlay == Stone.White, "撤回停着后恢复轮次");
+                    await Command(guest, host, Action("pass")).ConfigureAwait(false);
                     await Command(host, guest, Action("pass")).ConfigureAwait(false);
                     Check(guest.State.GetGame().IsOver, "连续停着结束落子");
                     await Command(host, guest, new OnlineCommand { Kind = "result", Text = "W+2.5" }).ConfigureAwait(false);
@@ -132,9 +136,11 @@ namespace GoDesk
                     await Command(guest, host, Action("clear")).ConfigureAwait(false);
                     await Command(host, guest, new OnlineCommand { Kind = "respond", Accept = false }).ConfigureAwait(false);
                     Check(host.State.Position == 3, "拒绝清盘保留现状");
-                    await Command(guest, host, new OnlineCommand { Kind = "import", Text = "(;GM[1]SZ[13]KM[6.5]AB[dd]PL[W];W[ff])" }).ConfigureAwait(false);
+                    await Command(guest, host, new OnlineCommand { Kind = "import", Text = "(;GM[1]SZ[13]KM[6.5]AB[dd]PL[W];W[ff]C[白先];C[局部研究])" }).ConfigureAwait(false);
                     await Command(host, guest, new OnlineCommand { Kind = "respond", Accept = true }).ConfigureAwait(false);
                     Check(guest.State.GetGame().Size == 13 && guest.State.GetGame().Moves.Count == 1 && guest.State.Position == 0, "双方确认的棋谱替换");
+                    Check(host.State.ExportSgf() == guest.State.ExportSgf() && guest.State.ExportSgf().EndsWith(";W[ff]C[白先];C[局部研究])"),
+                        "研讨房双方导出都保留主线评注");
                 }
             }
         }

@@ -579,7 +579,7 @@ namespace GoDesk
         private void ImportGame()
         {
             long revision = renderedRevision;
-            using (var dialog = new OpenFileDialog { Filter = "围棋棋谱 (*.sgf)|*.sgf", Title = "导入共享棋谱" })
+            using (var dialog = new OpenFileDialog { Filter = "围棋棋谱 (*.sgf)|*.sgf", Title = "与棋友共享棋谱（含棋手信息和主线评注）" })
             {
                 if (dialog.ShowDialog(this) != DialogResult.OK) return;
                 try
