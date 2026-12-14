@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$SourceCache = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'GoDesk\downloads'),
     [string]$Destination = (Join-Path $PSScriptRoot 'release\梓懿围棋-v2.0.0\gpu')
 )

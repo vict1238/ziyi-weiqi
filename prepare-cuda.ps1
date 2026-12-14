@@ -1,4 +1,4 @@
-param(
+﻿param(
     [string]$SourceCache = (Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'GoDesk\downloads'),
     [string]$Destination = (Join-Path $PSScriptRoot 'release\梓懿围棋-v2.0.0\cuda')
 )
@@ -10,7 +10,7 @@ $cacheRoot = [IO.Path]::GetFullPath($SourceCache)
 $destinationRoot = [IO.Path]::GetFullPath($Destination)
 $noticeRoot = Join-Path $PSScriptRoot 'cuda-licenses'
 $commonNoticeRoot = Join-Path $PSScriptRoot 'gpu-licenses'
-$spec = Get-Content -LiteralPath (Join-Path $noticeRoot 'sources.json') -Raw | ConvertFrom-Json
+$spec = Get-Content -LiteralPath (Join-Path $noticeRoot 'sources.json') -Raw -Encoding UTF8 | ConvertFrom-Json
 New-Item -ItemType Directory -Path $cacheRoot,$destinationRoot -Force | Out-Null
 
 function Assert-PinnedFile([string]$Path, [long]$Bytes, [string]$Sha256) {

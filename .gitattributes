@@ -2,6 +2,7 @@
 *.cs text eol=crlf
 *.ps1 text eol=crlf
 *.md text eol=lf
+*.yml text eol=lf
 *.txt text eol=lf
 *.sgf text eol=lf
 *.exe binary

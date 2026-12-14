@@ -1,4 +1,4 @@
-param([switch]$Checks)
+﻿param([switch]$Checks)
 $ErrorActionPreference = 'Stop'
 $projectRoot = $PSScriptRoot
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
@@ -48,14 +48,23 @@ if ($Checks) {
     $checksExe = Join-Path $qaDir 'GoDesk.Checks.exe'
     & $compiler @common '/target:exe' ('/out:' + $checksExe) @sourcePaths
     if ($LASTEXITCODE -ne 0) { throw '验证程序编译失败。' }
-    $rulesReport = Join-Path $qaDir 'rules-test.txt'
-    $ruleProcess = Start-Process -FilePath $checksExe -ArgumentList @('--self-test',('"'+$rulesReport+'"')) -WindowStyle Hidden -PassThru -Wait
-    Get-Content -LiteralPath $rulesReport
-    if ($ruleProcess.ExitCode -ne 0) { throw '围棋规则或棋谱检查失败。' }
-    $engineReport = Join-Path $qaDir 'engine-test.txt'
-    $engineProcess = Start-Process -FilePath $checksExe -ArgumentList @('--engine-test',('"'+$engineReport+'"')) -WindowStyle Hidden -PassThru -Wait
-    Get-Content -LiteralPath $engineReport
-    if ($engineProcess.ExitCode -ne 0) { throw '真实 KataGo 引擎检查失败。' }
+    function Invoke-GoDeskCheck([string]$Mode, [string]$ReportName) {
+        $report = Join-Path $qaDir $ReportName
+        Write-Host "GoDesk.Checks.exe $Mode"
+        if (Test-Path -LiteralPath $report -PathType Leaf) { Remove-Item -LiteralPath $report }
+        $process = Start-Process -FilePath $checksExe -ArgumentList @($Mode, ('"' + $report + '"')) -WindowStyle Hidden -PassThru -Wait
+        if (-not (Test-Path -LiteralPath $report -PathType Leaf)) {
+            throw "$Mode 未生成报告，退出码 $($process.ExitCode)。"
+        }
+        $lines = @(Get-Content -LiteralPath $report -Encoding UTF8)
+        $lines
+        if ($process.ExitCode -ne 0 -or $lines[0] -ne 'PASS') {
+            throw "$Mode 检查失败，详见 $report"
+        }
+    }
+    Invoke-GoDeskCheck '--self-test' 'rules-test.txt'
+    Invoke-GoDeskCheck '--engine-test' 'engine-test.txt'
+    Invoke-GoDeskCheck '--review-engine-test' 'review-engine-test.txt'
+    Invoke-GoDeskCheck '--online-test' 'online-test.txt'
 }
-Get-Item -LiteralPath $exe | Select-Object FullName,Length,LastWriteTime
-Get-FileHash -LiteralPath $exe -Algorithm SHA256 | Select-Object Algorithm,Hash,Path
+Get-FileHash -LiteralPath $exe -Algorithm SHA256
